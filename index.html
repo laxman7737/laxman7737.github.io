@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Highway Car Racing</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#14351f">
+<meta name="claude:search" content="A simple car racing game. Steer a red car left and right to dodge traffic and collect coins, with speed rising over time. Works with touch or arrow keys.">
+<style>
+html,body{margin:0;height:100%;background:#14351f;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;overflow:hidden}
+#w{display:flex;flex-direction:column;height:100%;max-width:460px;margin:0 auto}
+#top{display:flex;justify-content:space-between;padding:8px 14px;font-weight:700}
+#box{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000a;text-align:center;gap:12px;padding:16px}
+#msg h1{margin:0;font-size:28px}
+button{font:700 20px system-ui;border:0;border-radius:12px;padding:14px 30px;background:#ffcc33;color:#222}
+#ctl{display:flex;gap:10px;padding:10px}
+#ctl button{flex:1;font-size:30px;background:#2b5d3c;color:#fff}
+</style>
+</head>
+<body>
+<div id="w">
+<div id="top"><span>Score: <b id="s">0</b></span><span>Best: <b id="b">0</b></span></div>
+<div id="box"><canvas id="c"></canvas>
+<div id="msg"><h1 id="t">🏎️ Highway Racing</h1><p id="p">◀ ▶ dabakar gaadiyon se bachein. Coin = 50 points.</p><button id="go">Start</button></div></div>
+<div id="ctl"><button id="l" aria-label="Left">◀</button><button id="r" aria-label="Right">▶</button></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d');
+let W,H,lane=1,px,items=[],score=0,speed,off=0,on=false,last,spawn=0,best=0;
+try{best=+localStorage.getItem('raceBest')||0}catch(e){}
+$('b').textContent=best;
+const lx=i=>W*(i+.5)/3;
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);px=lx(lane);draw()}
+function car(cx,cy,col){const w=Math.min(W/3*.55,62),h=w*1.7;x.fillStyle='#111';for(const a of[-1,1])for(const b of[-.3,.3])x.fillRect(cx+a*w/2-5,cy+b*h-10,10,20);
+x.fillStyle=col;x.beginPath();x.roundRect(cx-w/2,cy-h/2,w,h,12);x.fill();x.fillStyle='#bfe6ff';x.fillRect(cx-w*.36,cy-h*.2,w*.72,h*.16);x.fillRect(cx-w*.36,cy+h*.18,w*.72,h*.1)}
+function draw(){x.fillStyle='#3a3d42';x.fillRect(0,0,W,H);x.fillStyle='#fff';for(const i of[1,2])for(let y=off-80;y<H;y+=80)x.fillRect(W*i/3-3,y,6,44);
+x.fillStyle='#ffcc33';x.fillRect(0,0,5,H);x.fillRect(W-5,0,5,H);
+for(const o of items){if(o.coin){x.fillStyle='#ffd21f';x.beginPath();x.arc(lx(o.l),o.y,14,0,7);x.fill()}else car(lx(o.l),o.y,o.col)}
+car(px,H-80,'#e53935')}
+function loop(t){if(!on)return;const dt=Math.min((t-last)/1000,.05);last=t;
+speed+=dt*9;off=(off+speed*dt)%80;score+=dt*10;px+=(lx(lane)-px)*Math.min(1,dt*14);
+spawn-=speed*dt;if(spawn<=0){spawn=230;const l=Math.random()*3|0;items.push({l,y:-60,col:['#1e88e5','#43a047','#fb8c00','#8e24aa'][Math.random()*4|0]});
+if(Math.random()<.5)items.push({l:(l+1+(Math.random()*2|0))%3,y:-60,coin:1})}
+const h=Math.min(W/3*.55,62)*1.7;
+for(const o of items){o.y+=speed*dt;const dy=Math.abs(o.y-(H-80)),dx=Math.abs(lx(o.l)-px);
+if(o.coin){if(dy<h/2&&dx<W/6){score+=50;o.y=H+999}}else if(dy<h*.85&&dx<Math.min(W/3*.5,56))on=false}
+items=items.filter(o=>o.y<H+80);$('s').textContent=score|0;draw();
+if(on)requestAnimationFrame(loop);else end()}
+function end(){const s=score|0;if(s>best){best=s;$('b').textContent=s;try{localStorage.setItem('raceBest',s)}catch(e){}}
+$('t').textContent='💥 Takkar!';$('p').textContent='Aapka score: '+s;$('go').textContent='Phir se';$('msg').style.display='flex'}
+function start(){items=[];score=0;speed=260;lane=1;px=lx(1);spawn=0;on=true;$('msg').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+const move=d=>{lane=Math.max(0,Math.min(2,lane+d))};
+$('go').onclick=start;
+$('l').onpointerdown=()=>move(-1);$('r').onpointerdown=()=>move(1);
+c.onpointerdown=e=>move(e.offsetX<W/2?-1:1);
+onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};
+addEventListener('resize',size);size();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
